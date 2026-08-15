@@ -1,0 +1,38 @@
+"""Central configuration for the ingestion package.
+
+All tunable values live here so that the other modules contain no magic numbers.
+Secrets and environment-specific values come from environment variables (.env).
+"""
+
+import os
+
+from dotenv import load_dotenv
+
+# Load variables from a local .env file if present (no-op in CI/production)
+load_dotenv()
+
+DATABASE_URL: str = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg2://macro:macro@localhost:5432/macro",
+)
+
+VALET_BASE_URL: str = "https://www.bankofcanada.ca/valet"
+
+# HTTP behaviour
+REQUEST_TIMEOUT_SECONDS: int = 30
+MAX_RETRIES: int = 5
+
+# Incremental loading behaviour
+DEFAULT_START_DATE: str = "2015-01-01"  # used on the very first load
+OVERLAP_DAYS: int = 7  # re-fetch the last N days to pick up late revisions
+
+# Series to ingest: Valet series id -> human readable description
+SERIES: dict[str, str] = {
+    "V39079": "Target for the overnight rate (policy rate)",
+    "AVG.INTWO": "CORRA (Canadian Overnight Repo Rate Average)",
+    "FXUSDCAD": "USD/CAD exchange rate",
+    "BD.CDN.2YR.DQ.YLD": "Government of Canada 2-year bond yield",
+    "BD.CDN.5YR.DQ.YLD": "Government of Canada 5-year bond yield",
+    "BD.CDN.10YR.DQ.YLD": "Government of Canada 10-year bond yield",
+    "BD.CDN.LONG.DQ.YLD": "Government of Canada long-term bond yield",
+}

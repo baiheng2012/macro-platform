@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # A throwaway Postgres so integration tests can run in CI
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: macro
+          POSTGRES_PASSWORD: macro
+          POSTGRES_DB: macro
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U macro"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg2://macro:macro@localhost:5432/macro
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      # --locked fails if uv.lock is out of date, which catches forgotten lock updates
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -v

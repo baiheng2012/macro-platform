@@ -1,0 +1,37 @@
+[project]
+name = "macro-platform"
+version = "0.1.0"
+description = "Macro-financial data platform built on Bank of Canada Valet and StatCan open data"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg2-binary>=2.9.13",
+    "python-dotenv>=1.2.4",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "responses>=0.26.3",
+    "ruff>=0.17.6",
+]
+# This project is an application, not a library to publish
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/F: pycodestyle + pyflakes, I: import sorting, B: bugbear, UP: pyupgrade
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+# Make the repo root importable so `import ingestion` works in tests
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["integration: tests that need a running Postgres"]

@@ -1,0 +1,24 @@
+# Pin the Compose project name so volume/network names do not depend on the folder name
+name: macro-platform
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: macro_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-macro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-macro}
+      POSTGRES_DB: ${POSTGRES_DB:-macro}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Named volume keeps data across container restarts
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-macro} -d ${POSTGRES_DB:-macro}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
