@@ -36,3 +36,14 @@ SERIES: dict[str, str] = {
     "BD.CDN.10YR.DQ.YLD": "Government of Canada 10-year bond yield",
     "BD.CDN.LONG.DQ.YLD": "Government of Canada long-term bond yield",
 }
+# Plausible value range per series (min, max), in the series' own unit.
+# Rates are in percent; FX is CAD per 1 USD. Anything outside is quarantined.
+VALUE_RANGES: dict[str, tuple[float, float]] = {
+    "V39079": (-1.0, 15.0),
+    "AVG.INTWO": (-1.0, 15.0),
+    "FXUSDCAD": (0.5, 2.5),
+    "BD.CDN.2YR.DQ.YLD": (-1.0, 15.0),
+    "BD.CDN.5YR.DQ.YLD": (-1.0, 15.0),
+    "BD.CDN.10YR.DQ.YLD": (-1.0, 15.0),
+    "BD.CDN.LONG.DQ.YLD": (-1.0, 15.0),
+}

@@ -1,0 +1,14 @@
+# Connection profile. Values come from environment variables with local defaults,
+# so the same file works on a laptop and in CI.
+macro_platform:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('POSTGRES_HOST', 'localhost') }}"
+      port: "{{ env_var('POSTGRES_PORT', '5432') | as_number }}"
+      user: "{{ env_var('POSTGRES_USER', 'macro') }}"
+      password: "{{ env_var('POSTGRES_PASSWORD', 'macro') }}"
+      dbname: "{{ env_var('POSTGRES_DB', 'macro') }}"
+      schema: public
+      threads: 4

@@ -3,6 +3,8 @@
 Usage:
     python -m ingestion.run
 
+Per series: fetch -> validate (pandera) -> upsert valid rows -> quarantine bad rows.
+
 Incremental logic per series:
   * no data yet      -> start from DEFAULT_START_DATE (full history load)
   * data exists      -> start from (latest stored date - OVERLAP_DAYS)
@@ -14,13 +16,41 @@ from __future__ import annotations
 
 import logging
 import sys
+from dataclasses import dataclass
 from datetime import timedelta
 
+from sqlalchemy import Engine
+
 from ingestion import config
-from ingestion.db import get_engine, get_latest_obs_date, init_db, upsert_observations
-from ingestion.valet_client import ValetClient
+from ingestion.db import (
+    get_engine,
+    get_latest_obs_date,
+    init_db,
+    quarantine_observations,
+    upsert_observations,
+)
+from ingestion.valet_client import Observation, ValetClient
+from ingestion.validation import validate_observations
 
 logger = logging.getLogger("ingestion.run")
+
+
+@dataclass(frozen=True)
+class LoadResult:
+    """Outcome of loading one batch."""
+
+    loaded: int
+    quarantined: int
+
+
+def load_observations(engine: Engine, observations: list[Observation]) -> LoadResult:
+    """Validate a batch, write valid rows to raw and bad rows to quarantine."""
+    valid, rejected = validate_observations(observations)
+    loaded = upsert_observations(engine, valid)
+    quarantined = quarantine_observations(engine, rejected)
+    if rejected:
+        logger.warning("Quarantined %d rows, first reason: %s", len(rejected), rejected[0].reason)
+    return LoadResult(loaded=loaded, quarantined=quarantined)
 
 
 def main() -> int:
@@ -44,8 +74,13 @@ def main() -> int:
                 else latest - timedelta(days=config.OVERLAP_DAYS)
             )
             observations = client.fetch_observations(series_id, start_date=start)
-            rows = upsert_observations(engine, observations)
-            logger.info("Series %s: upserted %d rows", series_id, rows)
+            result = load_observations(engine, observations)
+            logger.info(
+                "Series %s: loaded %d rows, quarantined %d",
+                series_id,
+                result.loaded,
+                result.quarantined,
+            )
         except Exception:
             # One bad series should not stop the others; report at the end.
             logger.exception("Series %s failed", series_id)

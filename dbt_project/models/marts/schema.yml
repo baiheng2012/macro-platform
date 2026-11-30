@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: fct_daily_rates
+    description: Daily wide table of Canadian rates, FX and yield-curve spread.
+    data_tests:
+      # Warn (not fail) if the newest data is more than 7 days old
+      - dbt_utils.recency:
+          datepart: day
+          field: rate_date
+          interval: 7
+          config:
+            severity: warn
+    columns:
+      - name: rate_date
+        data_tests:
+          - unique
+          - not_null
+      - name: policy_rate_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 10
+      - name: yield_2y_pct
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: yield_10y_pct
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: usdcad
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0.5
+              max_value: 2.5
+      - name: spread_2s10s_bps
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: -500
+              max_value: 500

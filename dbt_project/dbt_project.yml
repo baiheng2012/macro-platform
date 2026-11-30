@@ -1,0 +1,24 @@
+name: macro_platform
+version: "0.1.0"
+config-version: 2
+profile: macro_platform
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  macro_platform:
+    staging:
+      +materialized: view      # cheap, always reflects the raw layer
+      +schema: staging
+    marts:
+      +materialized: table     # persisted for fast API/dashboard reads
+      +schema: marts
+
+seeds:
+  macro_platform:
+    +schema: staging

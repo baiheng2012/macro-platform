@@ -13,6 +13,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from ingestion import config
 from ingestion.valet_client import Observation
+from ingestion.validation import RejectedObservation
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,18 @@ CREATE TABLE IF NOT EXISTS raw.valet_observations (
     value_raw    TEXT        NOT NULL,
     ingested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (series_id, obs_date)
+);
+
+-- Rows that failed validation. UNIQUE keeps the overlap window from inserting
+-- the same bad row again on every run.
+CREATE TABLE IF NOT EXISTS raw.valet_quarantine (
+    id             BIGSERIAL   PRIMARY KEY,
+    series_id      TEXT        NOT NULL,
+    obs_date       DATE        NOT NULL,
+    value_raw      TEXT        NOT NULL,
+    reason         TEXT        NOT NULL,
+    quarantined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (series_id, obs_date, reason)
 );
 """
 
@@ -91,3 +104,28 @@ def count_rows(engine: Engine, series_id: str | None = None) -> int:
         params["sid"] = series_id
     with engine.connect() as conn:
         return conn.execute(text(sql), params).scalar_one()
+
+
+QUARANTINE_SQL = """
+INSERT INTO raw.valet_quarantine (series_id, obs_date, value_raw, reason)
+VALUES (:series_id, :obs_date, :value_raw, :reason)
+ON CONFLICT (series_id, obs_date, reason) DO NOTHING;
+"""
+
+
+def quarantine_observations(engine: Engine, rejected: list[RejectedObservation]) -> int:
+    """Store rejected observations with the reason. Returns rows submitted."""
+    if not rejected:
+        return 0
+    params = [
+        {
+            "series_id": r.observation.series_id,
+            "obs_date": r.observation.obs_date,
+            "value_raw": r.observation.value_raw,
+            "reason": r.reason,
+        }
+        for r in rejected
+    ]
+    with engine.begin() as conn:
+        conn.execute(text(QUARANTINE_SQL), params)
+    return len(params)

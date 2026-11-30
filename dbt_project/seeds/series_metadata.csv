@@ -1,0 +1,8 @@
+series_id,series_name,category,unit
+V39079,Target for the overnight rate,policy_rate,percent
+AVG.INTWO,CORRA,money_market,percent
+FXUSDCAD,USD/CAD exchange rate,fx,CAD per USD
+BD.CDN.2YR.DQ.YLD,GoC 2-year bond yield,government_bond,percent
+BD.CDN.5YR.DQ.YLD,GoC 5-year bond yield,government_bond,percent
+BD.CDN.10YR.DQ.YLD,GoC 10-year bond yield,government_bond,percent
+BD.CDN.LONG.DQ.YLD,GoC long-term bond yield,government_bond,percent
