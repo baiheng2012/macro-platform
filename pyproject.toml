@@ -9,16 +9,23 @@ dependencies = [
     "dagster-dbt>=0.29.31",
     "dagster-webserver>=1.13.31",
     "dbt-postgres>=1.11.0",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "pandas>=3.1.1",
     "pandera>=0.36.0",
+    "plotly>=7.2.0",
     "psycopg2-binary>=2.9.13",
+    "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
     "sqlalchemy>=2.0",
+    "streamlit>=1.67.0",
+    "uvicorn[standard]>=0.55.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "responses>=0.26.3",
