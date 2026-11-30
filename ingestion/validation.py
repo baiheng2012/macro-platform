@@ -24,6 +24,7 @@ from ingestion import config
 from ingestion.valet_client import Observation
 
 logger = logging.getLogger(__name__)
+RANGE_CHECK_MESSAGE = "value outside configured range for series"
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,11 @@ def _within_series_range(df: pd.DataFrame) -> pd.Series:
     """
     lower = df["series_id"].map({k: v[0] for k, v in config.VALUE_RANGES.items()})
     upper = df["series_id"].map({k: v[1] for k, v in config.VALUE_RANGES.items()})
-    return (df["value_num"] >= lower) & (df["value_num"] <= upper)
+    #    return (df["value_num"] >= lower) & (df["value_num"] <= upper)
+    in_range = (df["value_num"] >= lower) & (df["value_num"] <= upper)
+    # NaN values are already reported by the not-null check on value_num,
+    # so do not report them a second time as out of range.
+    return in_range | df["value_num"].isna()
 
 
 def build_schema() -> pa.DataFrameSchema:
@@ -55,7 +60,7 @@ def build_schema() -> pa.DataFrameSchema:
             "value_raw": pa.Column(str, nullable=False),
             "value_num": pa.Column(float, nullable=False),
         },
-        checks=pa.Check(_within_series_range, error="value outside configured range for series"),
+        checks=pa.Check(_within_series_range, error=RANGE_CHECK_MESSAGE),
         unique=["series_id", "obs_date"],
     )
 
@@ -92,10 +97,19 @@ def validate_observations(
     except pa.errors.SchemaErrors as exc:
         reasons: dict[int, list[str]] = {}
         for _, case in exc.failure_cases.iterrows():
-            reason = f"{case['column']}: {case['check']}"
+            check = str(case["check"])
+            # The dataframe-level range check is attached to every column by pandera;
+            # report it once without a column name.
+            if check == RANGE_CHECK_MESSAGE:
+                reason = check
+            else:
+                reason = f"{case['column']}: {check}"
             # A missing index means a whole-column failure (e.g. wrong dtype):
             # fail safe and reject every row in the batch.
-            targets = range(len(observations)) if pd.isna(case["index"]) else [int(case["index"])]
+            if pd.isna(case["index"]):
+                targets = range(len(observations))
+            else:
+                targets = [int(case["index"])]
             for i in targets:
                 reasons.setdefault(i, []).append(reason)
 
