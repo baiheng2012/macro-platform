@@ -41,19 +41,40 @@ models:
           - dbt_utils.accepted_range:
               min_value: -500
               max_value: 500
-      
-      - name: dim_series
-        description: One row per series with metadata and load coverage.
-        columns:
-          - name: series_id
-            data_tests:
-              - unique
-              - not_null
 
-      - name: fct_monthly_rates
-        description: Monthly averages derived from the daily wide table.
-        columns:
-          - name: month_start
-            data_tests:
-              - unique
-              - not_null
+  - name: dim_series
+    description: One row per series with metadata and load coverage.
+    columns:
+      - name: series_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_monthly_rates
+    description: Monthly averages derived from the daily wide table.
+    columns:
+      - name: month_start
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_monthly_cpi
+    description: Monthly CPI index and year-over-year inflation.
+    columns:
+      - name: month_start
+        data_tests:
+          - unique
+          - not_null
+      - name: cpi_yoy_pct
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: -5
+              max_value: 20
+
+  - name: fct_monthly_macro
+    description: Monthly policy rate, yields, FX and inflation side by side.
+    columns:
+      - name: month_start
+        data_tests:
+          - unique
+          - not_null

@@ -7,3 +7,5 @@ sources:
     tables:
       - name: valet_observations
         description: Bank of Canada Valet observations, one row per series per date.
+      - name: statcan_observations
+        description: Statistics Canada observations (monthly CPI), one row per series per month.

@@ -17,7 +17,8 @@ from dagster import (
 from ingestion import config
 from ingestion.db import get_latest_dates, init_db
 from ingestion.freshness import evaluate_freshness, today_local
-from ingestion.run import ingest_all
+from ingestion.run import IngestionSummary, ingest_statcan, ingest_valet
+from ingestion.statcan_client import StatCanClient
 from ingestion.valet_client import ValetClient
 from orchestration.resources import DatabaseResource
 
@@ -38,8 +39,7 @@ def raw_valet_observations(
     """Run the full incremental ingestion and report per-series statistics."""
     engine = database.get_engine()
     init_db(engine)
-    summary = ingest_all(engine, ValetClient())
-
+    summary = ingest_valet(engine, ValetClient())
     metadata = {
         "rows_loaded": summary.total_loaded,
         "rows_quarantined": summary.total_quarantined,
@@ -58,6 +58,44 @@ def raw_valet_observations(
     if summary.failed:
         raise Failure(
             description=f"Ingestion failed for series: {', '.join(summary.failed)}",
+            metadata=metadata,
+        )
+    return MaterializeResult(metadata=metadata)
+
+
+def _summary_metadata(summary: IngestionSummary) -> dict:
+    """Metadata shown in the Dagster UI for an ingestion asset."""
+    return {
+        "rows_loaded": summary.total_loaded,
+        "rows_quarantined": summary.total_quarantined,
+        "per_series": MetadataValue.json(
+            {
+                sid: {"loaded": r.loaded, "quarantined": r.quarantined}
+                for sid, r in summary.results.items()
+            }
+        ),
+    }
+
+
+@asset(
+    key=["raw", "statcan_observations"],
+    group_name="ingestion",
+    description="Statistics Canada monthly CPI, validated with pandera (bad rows are quarantined).",
+)
+def raw_statcan_observations(
+    context: AssetExecutionContext, database: DatabaseResource
+) -> MaterializeResult:
+    """Ingest the StatCan series and fail fast if any series failed."""
+    engine = database.get_engine()
+    init_db(engine)
+    summary = ingest_statcan(engine, StatCanClient())
+    metadata = _summary_metadata(summary)
+
+    if summary.total_quarantined:
+        context.log.warning("%d rows were quarantined", summary.total_quarantined)
+    if summary.failed:
+        raise Failure(
+            description=f"StatCan ingestion failed for: {', '.join(summary.failed)}",
             metadata=metadata,
         )
     return MaterializeResult(metadata=metadata)

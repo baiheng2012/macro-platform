@@ -12,7 +12,7 @@ from dagster import (
 from dagster_dbt import DbtCliResource
 
 from ingestion import config
-from orchestration.assets import raw_data_is_fresh, raw_valet_observations
+from orchestration.assets import raw_data_is_fresh, raw_statcan_observations, raw_valet_observations
 from orchestration.dbt_assets import dbt_models, dbt_project
 from orchestration.resources import DatabaseResource
 
@@ -32,7 +32,7 @@ daily_refresh_schedule = ScheduleDefinition(
 )
 
 defs = Definitions(
-    assets=[raw_valet_observations, dbt_models],
+    assets=[raw_valet_observations, raw_statcan_observations, dbt_models],
     asset_checks=[raw_data_is_fresh],
     jobs=[daily_refresh_job],
     schedules=[daily_refresh_schedule],

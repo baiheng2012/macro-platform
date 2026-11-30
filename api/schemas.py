@@ -54,3 +54,17 @@ class HealthOut(BaseModel):
 
     status: str
     database: str
+
+
+class MonthlyMacro(BaseModel):
+    """One month of market rates and inflation. CPI is null until it is published."""
+
+    month_start: date
+    policy_rate_pct: float | None
+    yield_2y_pct: float | None
+    yield_10y_pct: float | None
+    spread_2s10s_bps: float | None
+    usdcad: float | None
+    cpi_index: float | None
+    cpi_yoy_pct: float | None
+    real_policy_rate_pct: float | None

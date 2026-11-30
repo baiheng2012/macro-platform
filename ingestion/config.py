@@ -54,3 +54,17 @@ TIMEZONE: str = "America/Toronto"
 # 5 covers a normal long weekend (Fri holiday + weekend + publishing delay).
 # Overridable via environment variable so it can be tightened or loosened without code changes.
 MAX_STALENESS_DAYS: int = int(os.getenv("MAX_STALENESS_DAYS", "5"))
+# StatCan Web Data Service (read-only, no API key)
+STATCAN_BASE_URL: str = "https://www150.statcan.gc.ca/t1/wds/rest"
+
+# Series id used inside this project -> StatCan vector id.
+# CPI all-items, Canada, 2002=100 (table 18-10-0004-01). Verify the vector before use.
+STATCAN_SERIES: dict[str, int] = {
+    "CPI_ALL_ITEMS": 41690973,
+}
+
+# Monthly data: re-fetch the most recent N months on every run (about 12 years)
+STATCAN_LATEST_N_PERIODS: int = 144
+
+# Plausible range for the CPI index level (2002=100; currently around 165)
+VALUE_RANGES["CPI_ALL_ITEMS"] = (50.0, 300.0)

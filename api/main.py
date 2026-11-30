@@ -14,7 +14,14 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import Engine, text
 
-from api.schemas import DailyRate, HealthOut, SeriesFreshnessOut, SeriesInfo, SpreadPoint
+from api.schemas import (
+    DailyRate,
+    HealthOut,
+    MonthlyMacro,
+    SeriesFreshnessOut,
+    SeriesInfo,
+    SpreadPoint,
+)
 from ingestion import config
 from ingestion.db import get_engine, get_latest_dates
 from ingestion.freshness import evaluate_freshness, today_local
@@ -143,6 +150,39 @@ def get_spread(
     with engine.connect() as conn:
         rows = conn.execute(text(sql), params).mappings().all()
     return [SpreadPoint(**row) for row in rows]
+
+
+MACRO_COLUMNS = [
+    "month_start",
+    "policy_rate_pct",
+    "yield_2y_pct",
+    "yield_10y_pct",
+    "spread_2s10s_bps",
+    "usdcad",
+    "cpi_index",
+    "cpi_yoy_pct",
+    "real_policy_rate_pct",
+]
+
+
+@app.get("/macro/monthly", response_model=list[MonthlyMacro], tags=["rates"])
+def get_monthly_macro(
+    engine: EngineDep,
+    start: Annotated[date | None, Query(description="Inclusive start date")] = None,
+    end: Annotated[date | None, Query(description="Inclusive end date")] = None,
+) -> list[MonthlyMacro]:
+    """Monthly rates and inflation, oldest first, with an optional date range."""
+    _check_date_range(start, end)
+    sql = f"""
+        SELECT {", ".join(MACRO_COLUMNS)}
+        FROM marts.fct_monthly_macro
+        WHERE (CAST(:start AS date) IS NULL OR month_start >= :start)
+          AND (CAST(:end AS date) IS NULL OR month_start <= :end)
+        ORDER BY month_start
+    """
+    with engine.connect() as conn:
+        rows = conn.execute(text(sql), {"start": start, "end": end}).mappings().all()
+    return [MonthlyMacro(**row) for row in rows]
 
 
 @app.get("/freshness", response_model=list[SeriesFreshnessOut], tags=["system"])

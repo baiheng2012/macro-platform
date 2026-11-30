@@ -74,3 +74,12 @@ def test_inverted_only_filter(client):
 @pytest.mark.integration
 def test_freshness_lists_all_series(client):
     assert len(client.get("/freshness").json()) == 7
+
+
+@pytest.mark.integration
+def test_monthly_macro(client):
+    data = client.get("/macro/monthly", params={"start": "2023-01-01"}).json()
+    assert data
+    assert {"cpi_yoy_pct", "real_policy_rate_pct"} <= set(data[0])
+    months = [row["month_start"] for row in data]
+    assert months == sorted(months)

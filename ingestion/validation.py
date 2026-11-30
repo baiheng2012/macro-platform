@@ -55,7 +55,11 @@ def build_schema() -> pa.DataFrameSchema:
     today = pd.Timestamp.today().normalize()
     return pa.DataFrameSchema(
         columns={
-            "series_id": pa.Column(str, pa.Check.isin(list(config.SERIES)), nullable=False),
+            "series_id": pa.Column(
+                str,
+                pa.Check.isin(list(config.SERIES) + list(config.STATCAN_SERIES)),
+                nullable=False,
+            ),
             "obs_date": pa.Column(pa.DateTime, pa.Check.le(today), nullable=False),
             "value_raw": pa.Column(str, nullable=False),
             "value_num": pa.Column(float, nullable=False),

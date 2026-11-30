@@ -73,7 +73,7 @@ with st.expander("Freshness details"):
 
 # ---- Sidebar controls -------------------------------------------------------
 st.sidebar.header("Filters")
-default_start = date.today() - timedelta(days=365 * 3)
+default_start = date.today() - timedelta(days=365 * 6)
 start_date, end_date = st.sidebar.date_input(
     "Date range", value=(default_start, date.today()), min_value=date(2015, 1, 1)
 )
@@ -97,11 +97,6 @@ def last_valid(frame: pd.DataFrame, column: str) -> tuple[float | None, pd.Times
     return float(last[column]), last["rate_date"]
 
 
-tab_rates, tab_curve, tab_spread, tab_fx = st.tabs(
-    ["Rates", "Yield curve", "2s10s spread", "USD/CAD"]
-)
-
-
 def kpi(slot, label: str, column: str, fmt: str) -> None:
     """Render one metric with its as-of date, or n/a if there is no data."""
     value, as_of = last_valid(df, column)
@@ -116,6 +111,10 @@ kpi(c1, "Policy rate", "policy_rate_pct", "{:.2f}%")
 kpi(c2, "10Y yield", "yield_10y_pct", "{:.2f}%")
 kpi(c3, "USD/CAD", "usdcad", "{:.4f}")
 kpi(c4, "2s10s spread", "spread_2s10s_bps", "{:.0f} bps")
+
+tab_rates, tab_curve, tab_spread, tab_fx, tab_macro = st.tabs(
+    ["Rates", "Yield curve", "2s10s spread", "USD/CAD", "Inflation"]
+)
 
 # ---- Tab: rates over time ---------------------------------------------------
 with tab_rates:
@@ -166,3 +165,30 @@ with tab_fx:
     fig = go.Figure(go.Scatter(x=fx_df["rate_date"], y=fx_df["usdcad"], mode="lines"))
     fig.update_layout(yaxis_title="CAD per USD", height=450)
     st.plotly_chart(fig, use_container_width=True)
+
+# ---- Tab: inflation vs policy rate -------------------------------------------
+with tab_macro:
+    macro = pd.DataFrame(
+        fetch(
+            "/macro/monthly",
+            (("start", start_date.isoformat()), ("end", end_date.isoformat())),
+        )
+    )
+    if macro.empty:
+        st.info("No monthly data in the selected range")
+    else:
+        macro["month_start"] = pd.to_datetime(macro["month_start"])
+        fig = go.Figure()
+        for col, name in [
+            ("policy_rate_pct", "Policy rate"),
+            ("cpi_yoy_pct", "CPI inflation (y/y)"),
+            ("real_policy_rate_pct", "Real policy rate"),
+        ]:
+            fig.add_trace(go.Scatter(x=macro["month_start"], y=macro[col], name=name, mode="lines"))
+        fig.add_hline(y=0, line_dash="dash", line_color="grey")
+        fig.update_layout(yaxis_title="Percent", hovermode="x unified", height=450)
+        st.plotly_chart(fig, use_container_width=True)
+        st.caption(
+            "Real policy rate = monthly average policy rate minus y/y CPI inflation. "
+            "CPI is published monthly with a lag, so the latest month may be missing."
+        )

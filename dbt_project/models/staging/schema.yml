@@ -23,3 +23,16 @@ models:
               min_value: -1
               max_value: 15
               # FX (~1.2-1.5) and all rates in percent fit this range
+
+  - name: stg_statcan_observations
+    description: Typed copy of raw StatCan observations.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [series_id, obs_date]
+    columns:
+      - name: obs_value
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+                   min_value: 50
+                   max_value: 300
