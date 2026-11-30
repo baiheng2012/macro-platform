@@ -9,7 +9,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      # A throwaway Postgres so integration tests can run in CI
       postgres:
         image: postgres:16
         env:
@@ -25,13 +24,33 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql+psycopg2://macro:macro@localhost:5432/macro
+      POSTGRES_HOST: localhost
+      POSTGRES_USER: macro
+      POSTGRES_PASSWORD: macro
+      POSTGRES_DB: macro
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-      # --locked fails if uv.lock is out of date, which catches forgotten lock updates
       - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest -v
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Unit tests (no database content needed)
+        run: uv run pytest -v -m "not integration"
+
+      - name: Ingest real data into the CI database
+        run: uv run python -m ingestion.run
+
+      - name: dbt deps, seed, build
+        working-directory: dbt_project
+        run: |
+          uv run dbt deps --profiles-dir .
+          uv run dbt build --profiles-dir .
+
+      - name: Integration tests (API against built marts)
+        run: uv run pytest -v -m integration
