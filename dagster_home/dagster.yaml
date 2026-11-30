@@ -1,0 +1,11 @@
+# Dagster instance configuration (run history is stored next to this file, git-ignored).
+
+# Forward logs of our own package into the Dagster UI.
+# Without this only the "dagster" logger is captured and ingestion logs would be invisible.
+python_logs:
+  managed_python_loggers:
+    - ingestion
+  python_log_level: INFO
+
+telemetry:
+  enabled: false

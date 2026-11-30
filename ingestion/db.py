@@ -129,3 +129,13 @@ def quarantine_observations(engine: Engine, rejected: list[RejectedObservation])
     with engine.begin() as conn:
         conn.execute(text(QUARANTINE_SQL), params)
     return len(params)
+
+
+def get_latest_dates(engine: Engine) -> dict[str, date]:
+    """Return the latest stored observation date for every series that has data.
+
+    Series without any rows are simply absent from the result.
+    """
+    sql = "SELECT series_id, max(obs_date) FROM raw.valet_observations GROUP BY series_id"
+    with engine.connect() as conn:
+        return {row[0]: row[1] for row in conn.execute(text(sql))}

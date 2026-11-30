@@ -5,6 +5,9 @@ description = "Macro-financial data platform built on Bank of Canada Valet and S
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "dagster>=1.13.31",
+    "dagster-dbt>=0.29.31",
+    "dagster-webserver>=1.13.31",
     "dbt-postgres>=1.11.0",
     "pandas>=3.1.1",
     "pandera>=0.36.0",

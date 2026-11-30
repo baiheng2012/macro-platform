@@ -47,3 +47,10 @@ VALUE_RANGES: dict[str, tuple[float, float]] = {
     "BD.CDN.10YR.DQ.YLD": (-1.0, 15.0),
     "BD.CDN.LONG.DQ.YLD": (-1.0, 15.0),
 }
+# Timezone used to decide what "today" means for freshness checks
+TIMEZONE: str = "America/Toronto"
+
+# A series is stale if its latest observation is older than this many calendar days.
+# 5 covers a normal long weekend (Fri holiday + weekend + publishing delay).
+# Overridable via environment variable so it can be tightened or loosened without code changes.
+MAX_STALENESS_DAYS: int = int(os.getenv("MAX_STALENESS_DAYS", "5"))
