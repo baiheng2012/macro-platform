@@ -41,3 +41,19 @@ models:
           - dbt_utils.accepted_range:
               min_value: -500
               max_value: 500
+      
+      - name: dim_series
+        description: One row per series with metadata and load coverage.
+        columns:
+          - name: series_id
+            data_tests:
+              - unique
+              - not_null
+
+      - name: fct_monthly_rates
+        description: Monthly averages derived from the daily wide table.
+        columns:
+          - name: month_start
+            data_tests:
+              - unique
+              - not_null
