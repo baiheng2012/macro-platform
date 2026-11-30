@@ -1,6 +1,19 @@
 # Pin the Compose project name so volume/network names do not depend on the folder name
 name: macro-platform
 
+x-app: &app
+  build: .
+  environment: &app-env
+    # Inside the Compose network, Postgres is reachable by its service name
+    DATABASE_URL: postgresql+psycopg2://macro:macro@postgres:5432/macro
+    POSTGRES_HOST: postgres
+    POSTGRES_USER: macro
+    POSTGRES_PASSWORD: macro
+    POSTGRES_DB: macro
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:16
@@ -12,7 +25,6 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      # Named volume keeps data across container restarts
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-macro} -d ${POSTGRES_DB:-macro}"]
@@ -20,5 +32,35 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    <<: *app
+    container_name: macro_api
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+
+  dashboard:
+    <<: *app
+    container_name: macro_dashboard
+    command: streamlit run dashboard/app.py --server.port 8501 --server.address 0.0.0.0
+    environment:
+      <<: *app-env
+      API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api
+
+  dagster:
+    <<: *app
+    container_name: macro_dagster
+    command: dagster dev -m orchestration.definitions -h 0.0.0.0 -p 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      # Keep run history and schedule state across restarts
+      - dagster_data:/app/dagster_home/storage
+
 volumes:
   pgdata:
+  dagster_data:

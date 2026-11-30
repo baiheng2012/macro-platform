@@ -1,0 +1,14 @@
+.venv/
+.git/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.ruff_cache/
+dagster_home/*
+!dagster_home/dagster.yaml
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+tests/
+docs/
