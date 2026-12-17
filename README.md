@@ -106,6 +106,67 @@ GitHub Actions runs lint, unit tests, a real ingestion, `dbt build`, then API in
 uv sync
 uv run pytest
 ```
+## GCP deployment (serverless ingestion demo)
+
+The ingestion step also runs on Google Cloud with managed services, reusing the same
+fetching and validation code as the local stack.
+
+```mermaid
+flowchart LR
+    SCH[Cloud Scheduler<br/>weekdays 08:30 Toronto] -- OIDC-authenticated POST --> CF[Cloud Run function<br/>macro-ingest]
+    CF --> V[Bank of Canada<br/>Valet API]
+    CF --> P{pandera<br/>validation}
+    P -- valid --> R[(BigQuery<br/>valet_observations)]
+    P -- invalid --> Q[(BigQuery<br/>valet_quarantine)]
+```
+
+| Component | Role |
+|---|---|
+| Cloud Scheduler | Triggers the function on weekdays at 08:30 (America/Toronto) |
+| Cloud Run function (Python 3.12) | Incremental fetch, pandera validation, load into BigQuery |
+| BigQuery | Raw table and quarantine table in the `macro_raw` dataset |
+
+**Reused unchanged:** `ingestion/valet_client.py` and `ingestion/validation.py`. Only the
+storage layer is new (`gcp/bq_store.py`), which is the payoff of keeping parsing,
+validation and storage separate.
+
+**Idempotent loads in BigQuery.** BigQuery has no `ON CONFLICT`, so each batch is loaded
+into a temporary table and `MERGE`d into the target. Re-running never duplicates rows, and
+a row is rewritten only when its value changed (a source revision).
+
+**Cost and security controls**
+- Function requires authentication; only the scheduler's service account can invoke it.
+- `--max-instances 1` caps concurrency; every BigQuery query has a 100 MB billing cap.
+- A budget alert is configured on the project.
+- Data volume (about 20,000 rows) is far below BigQuery's monthly free usage.
+
+![Cloud Run function](docs/images/gcp-function.png)
+![Cloud Scheduler](docs/images/gcp-scheduler.png)
+![BigQuery](docs/images/gcp-bigquery.png)
+
+**Rejected rows are quarantined, not dropped:**
+
+![Quarantine](docs/images/gcp-quarantine.png)
+
+**Why these services.** Cloud Run functions and Cloud Scheduler are the smallest managed
+pieces that fit a scheduled, low-volume API pull. Datastream is for change data capture
+from a source database, and this project has no source database. Dataflow (Apache Beam) is
+built for large batch or streaming workloads, which would be over-engineering for roughly
+20,000 rows.
+
+**Scope of this demo.** Only the ingestion layer is deployed on GCP. The dbt models,
+API and dashboard still run on the local Postgres stack, and StatCan CPI is not yet in the
+cloud pipeline. Porting the dbt models to BigQuery would require rewriting a few
+Postgres-specific constructs (`FILTER`, `LATERAL`, `::` casts).
+
+```bash
+# Deploy (the ingestion package is copied into the function folder first)
+rm -rf gcp/ingestion && cp -r ingestion gcp/ingestion
+gcloud functions deploy macro-ingest --gen2 --runtime python312 --region us-central1 \
+  --source gcp --entry-point ingest --trigger-http --no-allow-unauthenticated \
+  --memory 1Gi --timeout 300 --max-instances 1 \
+  --set-env-vars GCP_PROJECT=<project-id>,BQ_DATASET=macro_raw
+```
 
 ## Known limitations
 
@@ -113,10 +174,11 @@ uv run pytest
 - CI ingests from live public APIs; a stricter setup would use frozen fixtures.
 - CPI is monthly with a publication lag, so the latest month is empty until released.
 - Passwords in `docker-compose.yml` are local defaults only; use a secrets manager when deploying.
+- The GCP demo covers ingestion only; modelling, API and dashboard are not deployed on GCP.
 
 ## Possible next steps
 
-Azure deployment (Data Factory, Azure SQL, Power BI), Nelson-Siegel curve fitting,
+Port the dbt models to BigQuery; Azure deployment (Data Factory, Azure SQL, Power BI), Nelson-Siegel curve fitting,
 revision tracking (vintages), natural-language querying.
 
 ## Data sources
